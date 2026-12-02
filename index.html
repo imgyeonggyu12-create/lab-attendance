@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연구실 출퇴근</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#ffffff; --ink:#111827; --sub:#374151; --mute:#6b7280; --line:#e5e7eb;
+    --brand:#2563eb; --brand-soft:#eff4ff; --ok:#16a34a; --ok-soft:#ecfdf3; --warn:#d97706; --warn-soft:#fff7ed;
+    --bad:#dc2626; --bad-soft:#fef2f2; --shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.04);
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; font-size:14px; line-height:1.5; }
+  .top { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .top-in { max-width:1040px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; letter-spacing:-.2px; }
+  .logo { width:28px; height:28px; border-radius:8px; background:var(--brand); display:grid; place-items:center; color:#fff; font-size:15px; }
+  .live { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mute); }
+  .live i { width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft); }
+  .live.off i { background:var(--bad); box-shadow:0 0 0 3px var(--bad-soft); }
+  .nav { max-width:1040px; margin:0 auto; padding:0 12px; display:flex; gap:4px; overflow-x:auto; }
+  .nav button { background:none; border:0; border-bottom:2px solid transparent; padding:10px 12px; color:var(--mute); font:inherit; font-weight:500; cursor:pointer; white-space:nowrap; }
+  .nav button.on { color:var(--brand); border-color:var(--brand); }
+  main { max-width:1040px; margin:0 auto; padding:16px; }
+  .grid { display:grid; gap:14px; margin-bottom:14px; }
+  @media (min-width:820px) { .g2 { grid-template-columns:1fr 1fr; } .g-punch { grid-template-columns:5fr 7fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; box-shadow:var(--shadow); min-width:0; }
+  .card h2 { margin:0 0 12px; font-size:14px; font-weight:700; color:var(--sub); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .card h2 small { font-weight:400; color:var(--mute); font-size:12px; }
+  .hidden { display:none !important; }
+  label { display:block; font-size:12px; color:var(--mute); margin:10px 0 4px; }
+  input, select, button { font:inherit; }
+  input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  input:focus, select:focus { outline:2px solid var(--brand-soft); border-color:var(--brand); }
+  button { padding:10px 14px; border:0; border-radius:10px; background:var(--brand); color:#fff; cursor:pointer; font-weight:500; }
+  button.sub { background:#f1f3f5; color:var(--sub); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > * { flex:1; min-width:120px; }
+  .row > .fit { flex:0 0 auto; min-width:0; }
+  .msg { margin-top:8px; font-size:13px; min-height:19px; }
+  .ok { color:var(--ok); } .err { color:var(--bad); } .mute { color:var(--mute); }
+
+  /* 출퇴근 카드 */
+  .clock { font-size:38px; font-weight:700; letter-spacing:-1px; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .date { color:var(--mute); margin-top:2px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:500; background:#f1f3f5; color:var(--sub); margin-top:12px; }
+  .chip.ok { background:var(--ok-soft); color:var(--ok); } .chip.bad { background:var(--bad-soft); color:var(--bad); } .chip.warn { background:var(--warn-soft); color:var(--warn); }
+  .big { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .big button { padding:18px 0; font-size:17px; font-weight:700; border-radius:12px; }
+  #btnIn { background:var(--ok); } #btnOut { background:var(--bad); }
+  .mine { margin-top:10px; font-size:13px; color:var(--sub); }
+  details { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+  summary { cursor:pointer; color:var(--mute); font-size:13px; }
+
+  /* KPI */
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (min-width:820px) { .kpis { grid-template-columns:1fr 1fr; } }
+  .kpi { background:#fafbfc; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .kpi .k { color:var(--mute); font-size:12px; }
+  .kpi .v { font-size:26px; font-weight:700; letter-spacing:-.5px; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .kpi .v small { font-size:13px; color:var(--mute); font-weight:500; margin-left:2px; }
+  .kpi .d { font-size:12px; color:var(--mute); margin-top:2px; }
+
+  /* 인사이트 */
+  .ins { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  @media (min-width:820px) { .ins { grid-template-columns:1fr 1fr; } }
+  .ins li { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; border-radius:10px; background:#fafbfc; border:1px solid var(--line); }
+  .ins li .ic { flex:0 0 auto; width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:12px; font-weight:700; }
+  .ins li.info .ic { background:var(--brand-soft); color:var(--brand); }
+  .ins li.ok .ic { background:var(--ok-soft); color:var(--ok); }
+  .ins li.warn { background:var(--warn-soft); border-color:#fde3c0; } .ins li.warn .ic { background:#fff; color:var(--warn); }
+  .ins li.bad { background:var(--bad-soft); border-color:#f8cfcf; } .ins li.bad .ic { background:#fff; color:var(--bad); }
+
+  /* 구성원 막대 */
+  .person { padding:10px 0; border-bottom:1px solid var(--line); }
+  .person:last-child { border-bottom:0; }
+  .person .h { display:flex; justify-content:space-between; gap:8px; font-weight:500; }
+  .person .h span:last-child { font-variant-numeric:tabular-nums; color:var(--sub); }
+  .bar { height:8px; background:#eef0f3; border-radius:99px; margin:7px 0 5px; overflow:hidden; }
+  .bar > i { display:block; height:100%; border-radius:99px; background:var(--brand); }
+  .person .s { font-size:12px; color:var(--mute); }
+
+  /* 추이 */
+  .trend { display:flex; align-items:flex-end; gap:6px; height:150px; padding-top:8px; }
+  .trend .c { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0; }
+  .trend .b { width:100%; max-width:26px; background:#c7d7fb; border-radius:6px 6px 2px 2px; min-height:2px; }
+  .trend .c.today .b { background:var(--brand); }
+  .trend .n { font-size:10px; color:var(--mute); margin-top:5px; }
+  .trend .val { font-size:10px; color:var(--sub); margin-bottom:3px; font-variant-numeric:tabular-nums; }
+
+  /* 히트맵 */
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .cal .dow { text-align:center; font-size:11px; color:var(--mute); padding-bottom:2px; }
+  .cal .d { aspect-ratio:1.15; border-radius:8px; background:#f3f4f6; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--sub); }
+  .cal .d b { font-size:13px; font-variant-numeric:tabular-nums; }
+  .cal .d.e { background:none; }
+  .cal .d.today { outline:2px solid var(--brand); }
+  .legend { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--mute); margin-top:10px; }
+  .legend i { width:14px; height:14px; border-radius:4px; display:inline-block; }
+
+  /* 표 */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { color:var(--mute); font-weight:500; background:#fafbfc; position:sticky; top:0; }
+  .scroll { overflow:auto; max-height:460px; border:1px solid var(--line); border-radius:10px; }
+  .tag { padding:3px 9px; border-radius:999px; font-size:12px; font-weight:500; }
+  .tag.in { background:var(--ok-soft); color:var(--ok); } .tag.out { background:#f1f3f5; color:var(--sub); } .tag.none { background:#f1f3f5; color:var(--mute); }
+  .tag.bad { background:var(--bad-soft); color:var(--bad); }
+  small.help { color:var(--mute); display:block; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-in">
+    <div class="brand"><div class="logo">⏱</div>연구실 출퇴근</div>
+    <div class="live off" id="live"><i></i><span id="liveTxt">연결 중</span></div>
+  </div>
+  <div class="nav" id="nav">
+    <button data-v="home" class="on">대시보드</button>
+    <button data-v="log">누적 기록</button>
+    <button data-v="sum">월간 집계</button>
+    <button data-v="admin">관리자</button>
+  </div>
+</div>
+
+<main>
+  <!-- 접속 코드 -->
+  <section class="card hidden" id="gate" style="max-width:420px;margin:40px auto">
+    <h2>연구실 접속 코드</h2>
+    <input id="codeIn" type="password" placeholder="연구실 공통 코드" autocomplete="off">
+    <div class="row" style="margin-top:10px"><button id="codeBtn">확인</button></div>
+    <div class="msg err" id="gateMsg"></div>
+  </section>
+
+  <div id="app" class="hidden">
+
+    <!-- ===== 대시보드 ===== -->
+    <div id="v-home">
+      <div class="grid g-punch">
+        <section class="card">
+          <h2>출퇴근 <small id="who"></small></h2>
+          <div class="clock" id="clock">--:--:--</div>
+          <div class="date" id="dateTxt"></div>
+          <div class="chip" id="locChip">위치 확인 중</div>
+          <div class="big">
+            <button id="btnIn" disabled>출근</button>
+            <button id="btnOut" disabled>퇴근</button>
+          </div>
+          <div class="msg" id="punchMsg"></div>
+          <div class="mine" id="mine"></div>
+          <details id="acct">
+            <summary>내 계정 (이름 · PIN)</summary>
+            <div class="row">
+              <div><label>이름</label><select id="nameSel"></select></div>
+              <div><label>PIN</label><input id="pinIn" type="password" inputmode="numeric" placeholder="숫자 4~8자리" autocomplete="off"></div>
+              <div class="fit"><button id="saveLogin">저장</button></div>
+            </div>
+            <div style="margin-top:12px"><button class="sub" id="toggleReg">처음 사용 · 신규 등록</button></div>
+            <div id="regBox" class="hidden">
+              <div class="row">
+                <div><label>이름</label><input id="regName" placeholder="예: 임경규" autocomplete="off"></div>
+                <div><label>PIN (숫자 4~8자리)</label><input id="regPin" type="password" inputmode="numeric" autocomplete="off"></div>
+                <div class="fit"><button id="regBtn">등록</button></div>
+              </div>
+            </div>
+            <div class="msg" id="loginMsg"></div>
+          </details>
+        </section>
+
+        <section class="card">
+          <h2>오늘의 지표 <small id="kpiSub"></small></h2>
+          <div class="kpis">
+            <div class="kpi"><div class="k">현재 근무중</div><div class="v" id="kWorking">-</div><div class="d" id="kWorkingD"></div></div>
+            <div class="kpi"><div class="k">오늘 출근률</div><div class="v" id="kRate">-</div><div class="d" id="kRateD"></div></div>
+            <div class="kpi"><div class="k">이번 주 총 근무</div><div class="v" id="kWeek">-</div><div class="d" id="kWeekD"></div></div>
+            <div class="kpi"><div class="k">이번 달 1인 일평균</div><div class="v" id="kAvg">-</div><div class="d" id="kAvgD"></div></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-bottom:14px">
+        <h2>인사이트 <small>기록을 바탕으로 자동 분석</small></h2>
+        <ul class="ins" id="insights"></ul>
+      </section>
+
+      <div class="grid g2">
+        <section class="card">
+          <h2>이번 주 구성원별 근무시간 <small id="targetTxt"></small></h2>
+          <div id="weekBars"></div>
+        </section>
+        <section class="card">
+          <h2>최근 14일 연구실 총 근무시간 <small>시간</small></h2>
+          <div class="trend" id="trend"></div>
+        </section>
+      </div>
+
+      <div class="grid g2">
+        <section class="card">
+          <h2>오늘 현황</h2>
+          <div class="scroll"><table><thead><tr><th>이름</th><th>상태</th><th>출근</th><th>근무</th></tr></thead><tbody id="todayBody"></tbody></table></div>
+        </section>
+        <section class="card">
+          <h2>출근 달력 <small>하루 출근 인원</small></h2>
+          <div class="row" style="margin-bottom:10px"><div><select id="hMonth"></select></div></div>
+          <div class="cal" id="cal"></div>
+          <div class="legend"><span>적음</span><i style="background:#f3f4f6"></i><i style="background:#cfdcfb"></i><i style="background:#93b0f6"></i><i style="background:#2563eb"></i><span>많음</span></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ===== 누적 기록 ===== -->
+    <section class="card hidden" id="v-log">
+      <h2>누적 기록 <small>실시간 갱신</small></h2>
+      <div class="row">
+        <div><label>월</label><select id="fMonth"></select></div>
+        <div><label>이름</label><select id="fName"></select></div>
+        <div class="fit"><button id="dlLog">CSV 다운로드</button></div>
+      </div>
+      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>일시</th><th>이름</th><th>구분</th><th>거리(m)</th></tr></thead><tbody id="logBody"></tbody></table></div>
+    </section>
+
+    <!-- ===== 월간 집계 ===== -->
+    <section class="card hidden" id="v-sum">
+      <h2>월간 근무시간 집계</h2>
+      <div class="row">
+        <div><label>월</label><select id="sMonth"></select></div>
+        <div class="fit"><button id="dlSum">CSV 다운로드</button></div>
+      </div>
+      <div class="scroll" style="margin-top:12px"><table><thead id="sumHead"></thead><tbody id="sumBody"></tbody></table></div>
+      <small class="help">출근 후 퇴근 기록이 없는 구간은 합계에서 제외하고 '미퇴근'으로 따로 표시함.</small>
+    </section>
+
+    <!-- ===== 설정 ===== -->
+    <section class="card hidden" id="v-admin">
+      <div id="adminGate" style="max-width:360px">
+        <h2>관리자 로그인</h2>
+        <label>아이디</label>
+        <input id="adminId" autocomplete="off" autocapitalize="off" placeholder="관리자 아이디">
+        <label>비밀번호</label>
+        <input id="adminPw" type="password" autocomplete="off" placeholder="비밀번호">
+        <div class="row" style="margin-top:12px"><button id="adminLoginBtn">로그인</button></div>
+        <div class="msg" id="adminLoginMsg"></div>
+      </div>
+      <div id="adminPanel" class="hidden">
+        <h2>관리자 설정 <button class="sub" id="adminLogout" style="padding:6px 10px;font-size:12px">로그아웃</button></h2>
+        <div class="row">
+          <div><label>허용 반경(m)</label><input id="radius" type="number" value="150" min="30" max="1000"></div>
+          <div class="fit"><button id="setLab">현재 위치를 연구실로 등록</button></div>
+        </div>
+        <div class="row">
+          <div><label>구성원 삭제 (기록은 시트에 남음)</label><select id="delSel"></select></div>
+          <div class="fit"><button class="sub" id="delBtn">삭제</button></div>
+        </div>
+        <div class="row">
+          <div><label>주간 목표 근무시간 (이 기기 화면 표시용)</label><input id="target" type="number" min="1" max="80" value="40"></div>
+          <div class="fit"><button class="sub" id="saveTarget">저장</button></div>
+        </div>
+        <div class="msg" id="adminMsg"></div>
+        <small class="help" id="labInfo"></small>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script>
+/* Apps Script 웹 앱 URL은 config.js에서 설정 */
+const API_URL = window.API_URL || 'PASTE_APPS_SCRIPT_URL_HERE';
+const POLL_MS = 5000;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+let code = store.get('lab_code');
+let S = { lab: null, members: [], records: [], now: Date.now() };
+let pos = null, locErr = '', busy = false;
+
+/* ---------- 유틸 ---------- */
+const KST = 9 * 3600 * 1000, DAY = 86400000;
+const pad = n => String(n).padStart(2, '0');
+const kstDate = ts => new Date(ts + KST).toISOString().slice(0, 10);
+const kstTime = ts => new Date(ts + KST).toISOString().slice(11, 19);
+const kstStr = ts => kstDate(ts) + ' ' + kstTime(ts);
+const minsOfDay = ts => { const d = new Date(ts + KST); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const fmtMin = m => pad(Math.floor(m / 60)) + ':' + pad(Math.round(m % 60) % 60);
+const hm = ms => { const m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m / 60) + '시간 ' + pad(m % 60) + '분'; };
+const hDec = ms => (ms / 3600000).toFixed(2);
+const hShort = ms => (ms / 3600000).toFixed(1);
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+function weekStart(now) {
+  const d = new Date(now + KST), dow = (d.getUTCDay() + 6) % 7;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow) - KST;
+}
+function dist(lat1, lng1, lat2, lng2) {
+  const R = 6371000, r = Math.PI / 180;
+  const a = Math.sin((lat2 - lat1) * r / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lng2 - lng1) * r / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function setMsg(el, text, cls) { el.textContent = text || ''; el.className = 'msg ' + (cls || ''); }
+function fill(sel, items, keep) {
+  const cur = keep ? sel.value : '';
+  sel.innerHTML = '';
+  items.forEach(it => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; sel.appendChild(o); });
+  if (cur && items.some(i => i.v === cur)) sel.value = cur;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+/* ---------- 통신 ---------- */
+async function api(action, body) {
+  if (API_URL.startsWith('PASTE')) throw new Error('API_URL이 설정되지 않음');
+  if (action === 'state') {
+    const r = await fetch(API_URL + '?action=state&code=' + encodeURIComponent(code), { cache: 'no-store' });
+    return r.json();
+  }
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, code, ...body }) });
+  return r.json();
+}
+
+async function refresh() {
+  try {
+    const d = await api('state');
+    if (!d.ok) {
+      $('live').className = 'live off'; $('liveTxt').textContent = '연결 오류';
+      if (/코드/.test(d.error || '')) { store.set('lab_code', ''); code = ''; showGate(d.error); }
+      return;
+    }
+    S = d;
+    $('live').className = 'live'; $('liveTxt').textContent = '실시간 연결됨';
+    render();
+  } catch (e) {
+    $('live').className = 'live off'; $('liveTxt').textContent = '연결 끊김';
+  }
+}
+
+/* ---------- 화면 전환 ---------- */
+function showGate(msg) { $('gate').classList.remove('hidden'); $('app').classList.add('hidden'); setMsg($('gateMsg'), msg, 'err'); }
+function showApp() { $('gate').classList.add('hidden'); $('app').classList.remove('hidden'); }
+$('codeBtn').onclick = () => {
+  code = $('codeIn').value.trim();
+  if (!code) return;
+  store.set('lab_code', code); showApp(); refresh();
+};
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['home', 'log', 'sum', 'admin'].forEach(v => $('v-' + v).classList.toggle('hidden', v !== b.dataset.v));
+});
+
+/* ---------- 시계 ---------- */
+function tick() {
+  const n = Date.now();
+  $('clock').textContent = kstTime(n);
+  $('dateTxt').textContent = kstDate(n).replace(/-/g, '.') + ' (' + DOW[new Date(n + KST).getUTCDay()] + ')';
+}
+setInterval(tick, 1000); tick();
+
+/* ---------- 본인 확인 ---------- */
+$('toggleReg').onclick = () => $('regBox').classList.toggle('hidden');
+$('saveLogin').onclick = () => {
+  store.set('lab_name', $('nameSel').value); store.set('lab_pin', $('pinIn').value);
+  setMsg($('loginMsg'), '저장됨', 'ok'); updatePunch();
+};
+$('regBtn').onclick = async () => {
+  setMsg($('loginMsg'), '등록 중');
+  const name = $('regName').value.trim(), pin = $('regPin').value;
+  try {
+    const d = await api('register', { name, pin });
+    if (!d.ok) return setMsg($('loginMsg'), d.error, 'err');
+    store.set('lab_name', name); store.set('lab_pin', pin);
+    $('regBox').classList.add('hidden'); setMsg($('loginMsg'), '등록 완료', 'ok');
+    await refresh();
+  } catch (e) { setMsg($('loginMsg'), '통신 오류', 'err'); }
+};
+
+/* ---------- 위치 ---------- */
+function startWatch() {
+  if (!navigator.geolocation) { locErr = '이 브라우저는 위치 기능을 지원하지 않음'; updatePunch(); return; }
+  navigator.geolocation.watchPosition(p => {
+    pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; locErr = ''; updatePunch();
+  }, err => {
+    pos = null;
+    locErr = err.code === 1 ? '위치 권한이 거부됨. 브라우저 설정에서 허용 필요' : '위치를 가져올 수 없음';
+    updatePunch();
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
+function myName() { return store.get('lab_name'); }
+function myLast() {
+  const mine = S.records.filter(r => r.name === myName());
+  return mine.length ? mine[mine.length - 1].type : '';
+}
+
+function updatePunch() {
+  const name = myName();
+  $('who').textContent = name ? name : '';
+  let inRange = false, txt = '', cls = '';
+  if (locErr) { txt = locErr; cls = 'bad'; }
+  else if (!S.lab) { txt = '연구실 위치 미등록 (설정 탭에서 등록)'; cls = 'warn'; }
+  else if (!pos) txt = '위치 확인 중';
+  else {
+    const d = dist(pos.lat, pos.lng, S.lab.lat, S.lab.lng);
+    inRange = d <= S.lab.radius;
+    txt = (inRange ? '연구실 반경 안 · ' : '연구실 반경 밖 · ') + Math.round(d) + 'm (허용 ' + S.lab.radius + 'm, 정확도 ±' + Math.round(pos.acc) + 'm)';
+    cls = inRange ? 'ok' : 'bad';
+  }
+  $('locChip').textContent = txt; $('locChip').className = 'chip ' + cls;
+  const st = myLast(), ready = !!name && !!store.get('lab_pin') && inRange && !busy;
+  $('btnIn').disabled = !(ready && st !== '출근');
+  $('btnOut').disabled = !(ready && st === '출근');
+  if (!name || !store.get('lab_pin')) $('acct').open = true;
+}
+
+async function punch(type) {
+  if (!pos || busy) return;
+  busy = true; updatePunch(); setMsg($('punchMsg'), '기록 중');
+  try {
+    const d = await api('punch', { name: myName(), pin: store.get('lab_pin'), type, lat: pos.lat, lng: pos.lng, acc: pos.acc });
+    if (!d.ok) setMsg($('punchMsg'), d.error, 'err');
+    else { setMsg($('punchMsg'), type + ' 기록 완료 (' + kstTime(d.ts) + ')', 'ok'); await refresh(); }
+  } catch (e) { setMsg($('punchMsg'), '통신 오류', 'err'); }
+  busy = false; updatePunch();
+}
+$('btnIn').onclick = () => punch('출근');
+$('btnOut').onclick = () => punch('퇴근');
+
+/* ---------- 집계 로직 ---------- */
+function sessions() {
+  const by = {}, out = [];
+  [...S.records].sort((a, b) => a.ts - b.ts).forEach(r => {
+    if (r.type === '출근') by[r.name] = r.ts;
+    else if (r.type === '퇴근' && by[r.name] != null) { out.push({ name: r.name, in: by[r.name], out: r.ts }); delete by[r.name]; }
+  });
+  Object.keys(by).forEach(n => out.push({ name: n, in: by[n], out: null }));
+  return out;
+}
+const dur = (s, now) => (s.out || now) - s.in;
+
+function months() {
+  const set = new Set(S.records.map(r => kstDate(r.ts).slice(0, 7)));
+  set.add(kstDate(Date.now()).slice(0, 7));
+  return [...set].sort().reverse();
+}
+function target() { return Number(store.get('lab_target')) || 40; }
+
+function render() {
+  const ms = months().map(m => ({ v: m, t: m }));
+  fill($('nameSel'), S.members.map(n => ({ v: n, t: n })), true);
+  if (myName() && S.members.includes(myName())) $('nameSel').value = myName();
+  if (!$('pinIn').value) $('pinIn').value = store.get('lab_pin');
+  fill($('fMonth'), ms, true); fill($('sMonth'), ms, true); fill($('hMonth'), ms, true);
+  fill($('fName'), [{ v: '', t: '전체' }, ...S.members.map(n => ({ v: n, t: n }))], true);
+  fill($('delSel'), S.members.map(n => ({ v: n, t: n })), true);
+  $('target').value = target();
+  $('labInfo').textContent = S.lab ? '등록 위치 ' + S.lab.lat.toFixed(5) + ', ' + S.lab.lng.toFixed(5) + ' / 반경 ' + S.lab.radius + 'm' : '등록된 연구실 위치 없음';
+  updatePunch();
+  const now = Date.now(), ss = sessions();
+  renderKpi(ss, now); renderInsights(ss, now); renderWeek(ss, now); renderTrend(ss, now);
+  renderToday(ss, now); renderCal(ss, now); renderLog(); renderSum();
+}
+
+function renderKpi(ss, now) {
+  const today = kstDate(now), n = S.members.length, ws = weekStart(now), month = today.slice(0, 7);
+  const working = new Set(ss.filter(s => s.out == null).map(s => s.name));
+  const attendedToday = new Set(ss.filter(s => kstDate(s.in) === today).map(s => s.name));
+  const weekMs = ss.filter(s => s.in >= ws).reduce((a, s) => a + dur(s, now), 0);
+  const mm = ss.filter(s => kstDate(s.in).startsWith(month));
+  const mDays = new Set(mm.map(s => s.name + '|' + kstDate(s.in))).size;
+  const mMs = mm.reduce((a, s) => a + dur(s, now), 0);
+
+  $('kpiSub').textContent = kstDate(now).replace(/-/g, '.');
+  $('kWorking').innerHTML = working.size + '<small>/ ' + n + '명</small>';
+  $('kWorkingD').textContent = working.size ? [...working].join(', ') : '근무중인 인원 없음';
+  $('kRate').innerHTML = (n ? Math.round(attendedToday.size / n * 100) : 0) + '<small>%</small>';
+  $('kRateD').textContent = attendedToday.size + '명 출근 / 전체 ' + n + '명';
+  $('kWeek').innerHTML = hShort(weekMs) + '<small>h</small>';
+  $('kWeekD').textContent = '월요일부터 누적';
+  $('kAvg').innerHTML = (mDays ? hShort(mMs / mDays) : '0.0') + '<small>h</small>';
+  $('kAvgD').textContent = mDays ? '출근일 ' + mDays + '건 기준' : '이번 달 기록 없음';
+}
+
+function renderInsights(ss, now) {
+  const L = [], today = kstDate(now), ws = weekStart(now), month = today.slice(0, 7);
+  const add = (t, text) => L.push({ t, text });
+  if (!S.lab) add('warn', '연구실 위치가 등록되지 않았습니다. 설정 탭에서 연구실에서 위치를 등록하세요.');
+  if (!S.records.length) add('info', '아직 출퇴근 기록이 없습니다. 첫 출근을 기록하면 분석이 시작됩니다.');
+
+  // 미퇴근 의심
+  ss.filter(s => s.out == null && now - s.in > 12 * 3600000).forEach(s =>
+    add('bad', s.name + ' 님이 ' + kstStr(s.in).slice(5, 16) + ' 출근 후 ' + Math.floor((now - s.in) / 3600000) + '시간째 퇴근 기록이 없습니다. 퇴근 누락 확인이 필요합니다.'));
+  // 과거 미퇴근(다음 출근이 이미 있는 경우는 자동 마감 불가) - 이번 달 미퇴근 건수
+  const missed = ss.filter(s => s.out == null && now - s.in > 12 * 3600000).length;
+
+  const todayS = ss.filter(s => kstDate(s.in) === today);
+  if (todayS.length) {
+    const f = todayS.reduce((a, b) => a.in < b.in ? a : b);
+    add('ok', '오늘 가장 먼저 출근한 사람은 ' + f.name + ' 님 (' + kstTime(f.in).slice(0, 5) + ')입니다.');
+  }
+  const working = [...new Set(ss.filter(s => s.out == null && now - s.in <= 12 * 3600000).map(s => s.name))];
+  if (working.length) add('info', '현재 ' + working.length + '명(' + working.join(', ') + ')이 근무중입니다.');
+
+  const dow = (new Date(now + KST).getUTCDay() + 6) % 7; // 0=월
+  const attendedToday = new Set(todayS.map(s => s.name));
+  const absent = S.members.filter(n => !attendedToday.has(n));
+  if (dow <= 4 && S.members.length && absent.length && minsOfDay(now) >= 11 * 60)
+    add('warn', '평일 오전 11시가 지났지만 ' + absent.join(', ') + ' 님의 오늘 출근 기록이 없습니다.');
+
+  // 주간
+  const wk = {};
+  ss.filter(s => s.in >= ws).forEach(s => { wk[s.name] = (wk[s.name] || 0) + dur(s, now); });
+  const wkArr = Object.entries(wk).sort((a, b) => b[1] - a[1]);
+  if (wkArr.length) add('info', '이번 주 근무시간 1위는 ' + wkArr[0][0] + ' 님(' + hShort(wkArr[0][1]) + 'h)입니다.');
+  if (dow >= 3 && S.members.length) {
+    const low = S.members.filter(n => (wk[n] || 0) < target() * 3600000 * 0.4);
+    if (low.length) add('warn', '주 후반인데 ' + low.join(', ') + ' 님은 주간 목표(' + target() + 'h)의 40% 미만입니다.');
+  }
+
+  // 월간 평균 출근/퇴근 시각
+  const mm = ss.filter(s => kstDate(s.in).startsWith(month));
+  const firstIn = {}, lastOut = {};
+  mm.forEach(s => {
+    const d = kstDate(s.in);
+    if (!firstIn[d] || s.in < firstIn[d]) firstIn[d] = s.in;
+    if (s.out && (!lastOut[d] || s.out > lastOut[d])) lastOut[d] = s.out;
+  });
+  // 개인별 평균 출근 시각 기준 연구실 전체 평균
+  const per = {};
+  mm.forEach(s => { const k = s.name + '|' + kstDate(s.in); if (!per[k] || s.in < per[k]) per[k] = s.in; });
+  const perVals = Object.values(per).map(minsOfDay);
+  if (perVals.length >= 3) add('info', '이번 달 평균 출근 시각은 ' + fmtMin(perVals.reduce((a, b) => a + b, 0) / perVals.length) + '입니다.');
+
+  // 장시간 근무
+  const longDay = {};
+  mm.forEach(s => { const k = s.name + '|' + kstDate(s.in); longDay[k] = (longDay[k] || 0) + dur(s, now); });
+  const longN = Object.entries(longDay).filter(([, v]) => v > 10 * 3600000);
+  if (longN.length) {
+    const who = {}; longN.forEach(([k]) => { const n = k.split('|')[0]; who[n] = (who[n] || 0) + 1; });
+    add('warn', '이번 달 하루 10시간 초과 근무: ' + Object.entries(who).map(([n, c]) => n + ' ' + c + '일').join(', ') + '.');
+  }
+  if (!missed && S.records.length) add('ok', '미퇴근 의심 기록이 없습니다.');
+
+  const ul = $('insights'); ul.innerHTML = '';
+  const icon = { info: 'i', ok: '✓', warn: '!', bad: '!' };
+  L.forEach(it => {
+    const li = el('li', it.t); li.appendChild(el('span', 'ic', icon[it.t])); li.appendChild(el('span', '', it.text)); ul.appendChild(li);
+  });
+}
+
+function renderWeek(ss, now) {
+  const ws = weekStart(now), month = kstDate(now).slice(0, 7), tg = target() * 3600000;
+  $('targetTxt').textContent = '주간 목표 ' + target() + 'h';
+  const box = $('weekBars'); box.innerHTML = '';
+  if (!S.members.length) { box.appendChild(el('div', 'mute', '등록된 구성원이 없습니다.')); return; }
+  const rows = S.members.map(n => {
+    const w = ss.filter(s => s.name === n && s.in >= ws);
+    const ms = w.reduce((a, s) => a + dur(s, now), 0);
+    const days = new Set(w.map(s => kstDate(s.in))).size;
+    const m = ss.filter(s => s.name === n && kstDate(s.in).startsWith(month));
+    const byDay = {};
+    m.forEach(s => { const d = kstDate(s.in); byDay[d] = byDay[d] || { i: s.in, o: 0 }; if (s.in < byDay[d].i) byDay[d].i = s.in; if (s.out && s.out > byDay[d].o) byDay[d].o = s.out; });
+    const ins = Object.values(byDay).map(x => minsOfDay(x.i));
+    const outs = Object.values(byDay).filter(x => x.o).map(x => minsOfDay(x.o));
+    const avg = a => a.length ? fmtMin(a.reduce((x, y) => x + y, 0) / a.length) : '-';
+    return { n, ms, days, ai: avg(ins), ao: avg(outs) };
+  }).sort((a, b) => b.ms - a.ms);
+  rows.forEach(r => {
+    const pct = Math.min(100, r.ms / tg * 100);
+    const p = el('div', 'person');
+    const h = el('div', 'h'); h.appendChild(el('span', '', r.n)); h.appendChild(el('span', '', hShort(r.ms) + 'h / ' + target() + 'h'));
+    const bar = el('div', 'bar'), i = el('i'); i.style.width = pct + '%';
+    i.style.background = pct >= 100 ? 'var(--ok)' : pct >= 40 ? 'var(--brand)' : 'var(--warn)';
+    bar.appendChild(i);
+    p.appendChild(h); p.appendChild(bar);
+    p.appendChild(el('div', 's', '이번 주 출근 ' + r.days + '일 · 이번 달 평균 출근 ' + r.ai + ' · 평균 퇴근 ' + r.ao));
+    box.appendChild(p);
+  });
+}
+
+function renderTrend(ss, now) {
+  const box = $('trend'); box.innerHTML = '';
+  const dates = []; for (let i = 13; i >= 0; i--) dates.push(kstDate(now - i * DAY));
+  const tot = {}; ss.forEach(s => { const d = kstDate(s.in); tot[d] = (tot[d] || 0) + dur(s, now); });
+  const max = Math.max(1, ...dates.map(d => tot[d] || 0));
+  dates.forEach(d => {
+    const c = el('div', 'c' + (d === kstDate(now) ? ' today' : ''));
+    const v = tot[d] || 0;
+    c.appendChild(el('div', 'val', v ? hShort(v) : ''));
+    const b = el('div', 'b'); b.style.height = Math.max(2, v / max * 100) + 'px'; c.appendChild(b);
+    c.appendChild(el('div', 'n', d.slice(8)));
+    c.title = d + ' · ' + hm(v);
+    box.appendChild(c);
+  });
+}
+
+function renderToday(ss, now) {
+  const today = kstDate(now);
+  const rows = S.members.map(n => {
+    const mine = ss.filter(s => s.name === n && kstDate(s.in) === today);
+    const open = ss.find(s => s.name === n && s.out == null);
+    const ms = mine.reduce((a, s) => a + dur(s, now), 0);
+    const first = mine.length ? kstTime(Math.min(...mine.map(s => s.in))).slice(0, 5) : '-';
+    return { n, open: !!open, first, ms, any: mine.length > 0 };
+  }).sort((a, b) => (b.open - a.open) || (b.any - a.any));
+  const tb = $('todayBody'); tb.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const tag = r.open ? ['in', '근무중'] : r.any ? ['out', '퇴근'] : ['none', '미출근'];
+    tr.appendChild(el('td', '', r.n));
+    const td = document.createElement('td'); td.appendChild(el('span', 'tag ' + tag[0], tag[1])); tr.appendChild(td);
+    tr.appendChild(el('td', '', r.first)); tr.appendChild(el('td', '', r.any ? hm(r.ms) : '-'));
+    tb.appendChild(tr);
+  });
+  const mine = rows.find(r => r.n === myName());
+  $('mine').textContent = mine && mine.any ? '오늘 내 근무시간 ' + hm(mine.ms) + (mine.open ? ' (근무중)' : '') : '';
+}
+
+function renderCal(ss, now) {
+  const m = $('hMonth').value || kstDate(now).slice(0, 7);
+  const [Y, M] = m.split('-').map(Number);
+  const first = new Date(Date.UTC(Y, M - 1, 1)), days = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+  const offset = (first.getUTCDay() + 6) % 7;
+  const cnt = {}; ss.forEach(s => { const d = kstDate(s.in); (cnt[d] = cnt[d] || new Set()).add(s.name); });
+  const max = Math.max(1, ...Object.values(cnt).map(x => x.size));
+  const box = $('cal'); box.innerHTML = '';
+  ['월', '화', '수', '목', '금', '토', '일'].forEach(d => box.appendChild(el('div', 'dow', d)));
+  for (let i = 0; i < offset; i++) box.appendChild(el('div', 'd e'));
+  for (let d = 1; d <= days; d++) {
+    const key = m + '-' + pad(d), c = cnt[key] ? cnt[key].size : 0;
+    const cell = el('div', 'd' + (key === kstDate(now) ? ' today' : ''));
+    cell.appendChild(el('b', '', d));
+    if (c) {
+      const r = c / max;
+      cell.style.background = r > .75 ? '#2563eb' : r > .5 ? '#93b0f6' : '#cfdcfb';
+      if (r > .75) cell.style.color = '#fff';
+      cell.appendChild(el('span', '', c + '명'));
+      cell.title = key + ' · ' + [...cnt[key]].join(', ');
+    }
+    box.appendChild(cell);
+  }
+}
+
+/* ---------- 누적 기록 / 월간 집계 ---------- */
+function filteredLog() {
+  const m = $('fMonth').value, n = $('fName').value;
+  return S.records.filter(r => (!m || kstDate(r.ts).startsWith(m)) && (!n || r.name === n)).sort((a, b) => b.ts - a.ts);
+}
+function renderLog() {
+  const tb = $('logBody'); tb.innerHTML = '';
+  filteredLog().forEach(r => {
+    const tr = document.createElement('tr');
+    tr.appendChild(el('td', '', kstStr(r.ts))); tr.appendChild(el('td', '', r.name));
+    const td = document.createElement('td'); td.appendChild(el('span', 'tag ' + (r.type === '출근' ? 'in' : 'out'), r.type)); tr.appendChild(td);
+    tr.appendChild(el('td', '', r.dist));
+    tb.appendChild(tr);
+  });
+}
+function summary() {
+  const m = $('sMonth').value, ss = sessions().filter(s => kstDate(s.in).startsWith(m));
+  const names = S.members.slice(), days = {}, total = {}, open = {};
+  ss.forEach(s => {
+    const d = kstDate(s.in);
+    if (s.out == null) { open[s.name] = (open[s.name] || 0) + 1; return; }
+    days[d] = days[d] || {}; days[d][s.name] = (days[d][s.name] || 0) + (s.out - s.in);
+    total[s.name] = (total[s.name] || 0) + (s.out - s.in);
+  });
+  return { names, days, total, open, dates: Object.keys(days).sort() };
+}
+function renderSum() {
+  const s = summary();
+  const head = $('sumHead'); head.innerHTML = '';
+  const hr = document.createElement('tr'); hr.appendChild(el('th', '', '날짜')); s.names.forEach(n => hr.appendChild(el('th', '', n))); head.appendChild(hr);
+  const tb = $('sumBody'); tb.innerHTML = '';
+  const add = (label, vals, bold) => {
+    const tr = document.createElement('tr'); if (bold) tr.style.fontWeight = '700';
+    tr.appendChild(el('td', '', label)); vals.forEach(v => tr.appendChild(el('td', '', v))); tb.appendChild(tr);
+  };
+  s.dates.forEach(d => add(d, s.names.map(n => s.days[d][n] ? hm(s.days[d][n]) : '-')));
+  add('합계', s.names.map(n => s.total[n] ? hm(s.total[n]) : '-'), true);
+  add('미퇴근', s.names.map(n => s.open[n] ? s.open[n] + '건' : '-'));
+}
+
+/* ---------- 다운로드 (엑셀 호환 CSV, UTF-8 BOM) ---------- */
+function csv(rows) {
+  return '﻿' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+}
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('dlLog').onclick = () => {
+  const rows = [['일시(KST)', '이름', '구분', '거리(m)']].concat(filteredLog().slice().reverse().map(r => [kstStr(r.ts), r.name, r.type, r.dist]));
+  download('출퇴근기록_' + ($('fMonth').value || '전체') + '.csv', csv(rows));
+};
+$('dlSum').onclick = () => {
+  const s = summary();
+  const rows = [['날짜', ...s.names]];
+  s.dates.forEach(d => rows.push([d, ...s.names.map(n => s.days[d][n] ? hDec(s.days[d][n]) : '')]));
+  rows.push(['합계(시간)', ...s.names.map(n => s.total[n] ? hDec(s.total[n]) : '')]);
+  download('근무시간집계_' + $('sMonth').value + '.csv', csv(rows));
+};
+$('fMonth').onchange = $('fName').onchange = renderLog;
+$('sMonth').onchange = renderSum;
+$('hMonth').onchange = () => renderCal(sessions(), Date.now());
+
+/* ---------- 관리자 (서버에서 아이디·비밀번호 검증, 세션 동안만 보관) ---------- */
+const ss_ = {
+  get(k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+};
+const adminAuth = () => ({ adminId: ss_.get('adm_id'), adminPin: ss_.get('adm_pw') });
+function showAdmin(on) { $('adminGate').classList.toggle('hidden', on); $('adminPanel').classList.toggle('hidden', !on); }
+$('adminLoginBtn').onclick = async () => {
+  setMsg($('adminLoginMsg'), '확인 중');
+  const id = $('adminId').value.trim(), pw = $('adminPw').value;
+  try {
+    const d = await api('adminLogin', { adminId: id, adminPin: pw });
+    if (!d.ok) return setMsg($('adminLoginMsg'), d.error, 'err');
+    ss_.set('adm_id', id); ss_.set('adm_pw', pw);
+    $('adminPw').value = ''; setMsg($('adminLoginMsg'), ''); showAdmin(true);
+  } catch (e) { setMsg($('adminLoginMsg'), '통신 오류', 'err'); }
+};
+$('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('adminLoginBtn').click(); });
+$('adminLogout').onclick = () => { ss_.del('adm_id'); ss_.del('adm_pw'); showAdmin(false); };
+showAdmin(!!ss_.get('adm_id'));
+
+$('saveTarget').onclick = () => { store.set('lab_target', $('target').value); setMsg($('adminMsg'), '저장됨', 'ok'); render(); };
+$('setLab').onclick = async () => {
+  if (!pos) return setMsg($('adminMsg'), '현재 위치를 확인할 수 없음', 'err');
+  if (pos.acc > 100) return setMsg($('adminMsg'), 'GPS 정확도가 낮음 (±' + Math.round(pos.acc) + 'm). 창가 등에서 다시 시도', 'err');
+  setMsg($('adminMsg'), '등록 중');
+  try {
+    const d = await api('setLab', { ...adminAuth(), lat: pos.lat, lng: pos.lng, radius: Number($('radius').value) });
+    setMsg($('adminMsg'), d.ok ? '연구실 위치 등록 완료' : d.error, d.ok ? 'ok' : 'err');
+    if (d.ok) refresh();
+  } catch (e) { setMsg($('adminMsg'), '통신 오류', 'err'); }
+};
+$('delBtn').onclick = async () => {
+  const n = $('delSel').value; if (!n) return;
+  if (!window.confirm(n + ' 구성원을 삭제할까요? (기록은 시트에 남음)')) return;
+  try {
+    const d = await api('removeMember', { ...adminAuth(), name: n });
+    setMsg($('adminMsg'), d.ok ? '삭제 완료' : d.error, d.ok ? 'ok' : 'err');
+    if (d.ok) refresh();
+  } catch (e) { setMsg($('adminMsg'), '통신 오류', 'err'); }
+};
+
+/* ---------- 시작 ---------- */
+if (!code) showGate(''); else showApp();
+startWatch();
+refresh();
+setInterval(() => { if (!document.hidden && code) refresh(); }, POLL_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && code) refresh(); });
+</script>
+</body>
+</html>

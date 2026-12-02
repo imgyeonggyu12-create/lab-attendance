@@ -190,7 +190,7 @@
 
       <div class="grid g2">
         <section class="card">
-          <h2>이번 주 구성원별 근무시간 <small id="targetTxt"></small></h2>
+          <h2>이번 달 구성원별 근무시간 <small id="targetTxt"></small></h2>
           <div id="weekBars"></div>
         </section>
         <section class="card">
@@ -257,7 +257,7 @@
           <div class="fit"><button class="sub" id="delBtn">삭제</button></div>
         </div>
         <div class="row">
-          <div><label>주간 목표 근무시간 (이 기기 화면 표시용)</label><input id="target" type="number" min="1" max="80" value="40"></div>
+          <div><label>월간 목표 근무시간 (이 기기 화면 표시용)</label><input id="target" type="number" min="1" max="300" value="30"></div>
           <div class="fit"><button class="sub" id="saveTarget">저장</button></div>
         </div>
         <div class="msg" id="adminMsg"></div>
@@ -447,7 +447,7 @@ function months() {
   set.add(kstDate(Date.now()).slice(0, 7));
   return [...set].sort().reverse();
 }
-function target() { return Number(store.get('lab_target')) || 40; }
+function target() { return Number(store.get('lab_target_m')) || 30; }
 
 function render() {
   const ms = months().map(m => ({ v: m, t: m }));
@@ -516,9 +516,12 @@ function renderInsights(ss, now) {
   ss.filter(s => s.in >= ws).forEach(s => { wk[s.name] = (wk[s.name] || 0) + dur(s, now); });
   const wkArr = Object.entries(wk).sort((a, b) => b[1] - a[1]);
   if (wkArr.length) add('info', '이번 주 근무시간 1위는 ' + wkArr[0][0] + ' 님(' + hShort(wkArr[0][1]) + 'h)입니다.');
-  if (dow >= 3 && S.members.length) {
-    const low = S.members.filter(n => (wk[n] || 0) < target() * 3600000 * 0.4);
-    if (low.length) add('warn', '주 후반인데 ' + low.join(', ') + ' 님은 주간 목표(' + target() + 'h)의 40% 미만입니다.');
+  const dom = Number(kstDate(now).slice(8, 10));
+  if (dom >= 15 && S.members.length) {
+    const mo = {};
+    ss.filter(s => kstDate(s.in).startsWith(month)).forEach(s => { mo[s.name] = (mo[s.name] || 0) + dur(s, now); });
+    const low = S.members.filter(n => (mo[n] || 0) < target() * 3600000 * 0.4);
+    if (low.length) add('warn', '이번 달 중반이 지났는데 ' + low.join(', ') + ' 님은 월간 목표(' + target() + 'h)의 40% 미만입니다.');
   }
 
   // 월간 평균 출근/퇴근 시각
@@ -554,13 +557,14 @@ function renderInsights(ss, now) {
 
 function renderWeek(ss, now) {
   const ws = weekStart(now), month = kstDate(now).slice(0, 7), tg = target() * 3600000;
-  $('targetTxt').textContent = '주간 목표 ' + target() + 'h';
+  $('targetTxt').textContent = '월간 목표 ' + target() + 'h';
   const box = $('weekBars'); box.innerHTML = '';
   if (!S.members.length) { box.appendChild(el('div', 'mute', '등록된 구성원이 없습니다.')); return; }
   const rows = S.members.map(n => {
     const w = ss.filter(s => s.name === n && s.in >= ws);
-    const ms = w.reduce((a, s) => a + dur(s, now), 0);
-    const days = new Set(w.map(s => kstDate(s.in))).size;
+    const mo0 = ss.filter(s => s.name === n && kstDate(s.in).startsWith(month));
+    const ms = mo0.reduce((a, s) => a + dur(s, now), 0);
+    const days = new Set(mo0.map(s => kstDate(s.in))).size;
     const m = ss.filter(s => s.name === n && kstDate(s.in).startsWith(month));
     const byDay = {};
     m.forEach(s => { const d = kstDate(s.in); byDay[d] = byDay[d] || { i: s.in, o: 0 }; if (s.in < byDay[d].i) byDay[d].i = s.in; if (s.out && s.out > byDay[d].o) byDay[d].o = s.out; });
@@ -577,7 +581,7 @@ function renderWeek(ss, now) {
     i.style.background = pct >= 100 ? 'var(--ok)' : pct >= 40 ? 'var(--brand)' : 'var(--warn)';
     bar.appendChild(i);
     p.appendChild(h); p.appendChild(bar);
-    p.appendChild(el('div', 's', '이번 주 출근 ' + r.days + '일 · 이번 달 평균 출근 ' + r.ai + ' · 평균 퇴근 ' + r.ao));
+    p.appendChild(el('div', 's', '이번 달 출근 ' + r.days + '일 · 평균 출근 ' + r.ai + ' · 평균 퇴근 ' + r.ao));
     box.appendChild(p);
   });
 }
@@ -732,7 +736,7 @@ $('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('adminL
 $('adminLogout').onclick = () => { ss_.del('adm_id'); ss_.del('adm_pw'); showAdmin(false); };
 showAdmin(!!ss_.get('adm_id'));
 
-$('saveTarget').onclick = () => { store.set('lab_target', $('target').value); setMsg($('adminMsg'), '저장됨', 'ok'); render(); };
+$('saveTarget').onclick = () => { store.set('lab_target_m', $('target').value); setMsg($('adminMsg'), '저장됨', 'ok'); render(); };
 $('setLab').onclick = async () => {
   if (!pos) return setMsg($('adminMsg'), '현재 위치를 확인할 수 없음', 'err');
   if (pos.acc > 100) return setMsg($('adminMsg'), 'GPS 정확도가 낮음 (±' + Math.round(pos.acc) + 'm). 창가 등에서 다시 시도', 'err');

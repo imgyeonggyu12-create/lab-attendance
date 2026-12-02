@@ -416,7 +416,7 @@ function updatePunch() {
   else {
     const d = dist(pos.lat, pos.lng, S.lab.lat, S.lab.lng);
     inRange = d <= S.lab.radius;
-    txt = (inRange ? '연구실 반경 안 · ' : '연구실 반경 밖 · ') + Math.round(d) + 'm (허용 ' + S.lab.radius + 'm, 정확도 ±' + Math.round(pos.acc) + 'm)';
+    txt = inRange ? '연구실 반경 안' : '연구실 반경 밖';
     cls = inRange ? 'ok' : 'bad';
   }
   $('locChip').textContent = txt; $('locChip').className = 'chip ' + cls;

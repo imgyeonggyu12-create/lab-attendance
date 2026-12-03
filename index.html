@@ -409,7 +409,7 @@ function myLast() {
   const mine = S.records.filter(r => r.name === myName());
   if (!mine.length) return '';
   const l = mine[mine.length - 1];
-  return (l.type === '출근' && Date.now() - l.ts > 12 * 3600000) ? '퇴근' : l.type;
+  return (l.type === '출근' && Date.now() - l.ts > 20 * 3600000) ? '퇴근' : l.type;
 }
 
 function updatePunch() {
@@ -469,13 +469,13 @@ $('btnOut').onclick = () => punch('퇴근');
 /* ---------- 집계 로직 ---------- */
 function sessions() {
   const by = {}, out = [], now = Date.now(), H = 3600000;
-  // 퇴근 누락 자동 마감: 12시간 초과 시 출근 후 8시간 근무로 처리
+  // 퇴근 누락 자동 마감: 20시간 초과 시 출근 후 8시간 근무로 처리
   const auto = (n, t) => out.push({ name: n, in: t, out: t + 8 * H, auto: true });
   [...S.records].sort((a, b) => a.ts - b.ts).forEach(r => {
     if (r.type === '출근') { if (by[r.name] != null) auto(r.name, by[r.name]); by[r.name] = r.ts; }
     else if (r.type === '퇴근' && by[r.name] != null) { out.push({ name: r.name, in: by[r.name], out: r.ts }); delete by[r.name]; }
   });
-  Object.keys(by).forEach(n => { if (now - by[n] > 12 * H) auto(n, by[n]); else out.push({ name: n, in: by[n], out: null }); });
+  Object.keys(by).forEach(n => { if (now - by[n] > 20 * H) auto(n, by[n]); else out.push({ name: n, in: by[n], out: null }); });
   return out;
 }
 const dur = (s, now) => (s.out || now) - s.in;
@@ -541,7 +541,7 @@ function renderInsights(ss, now) {
     const f = todayS.reduce((a, b) => a.in < b.in ? a : b);
     add('ok', '오늘 가장 먼저 출근한 사람은 ' + f.name + ' 님 (' + kstTime(f.in).slice(0, 5) + ')입니다.');
   }
-  const working = [...new Set(ss.filter(s => s.out == null && now - s.in <= 12 * 3600000).map(s => s.name))];
+  const working = [...new Set(ss.filter(s => s.out == null && now - s.in <= 20 * 3600000).map(s => s.name))];
   if (working.length) add('info', '현재 ' + working.length + '명(' + working.join(', ') + ')이 근무중입니다.');
 
   const dow = (new Date(now + KST).getUTCDay() + 6) % 7; // 0=월
@@ -825,13 +825,13 @@ function renderAdj() {
 }
 $('adjName').onchange = renderAdj;
 
-// 퇴근 미기록 인원 일괄/개별 퇴근 처리 (12시간 이내는 현재 시각, 초과분은 출근 후 8시간으로 처리)
+// 퇴근 미기록 인원 일괄/개별 퇴근 처리 (20시간 이내는 현재 시각, 초과분은 출근 후 8시간으로 처리)
 function openMembers() {
   const last = {};
   [...S.records].sort((a, b) => a.ts - b.ts).forEach(r => { last[r.name] = r; });
   return Object.values(last).filter(r => r.type === '출근').sort((a, b) => a.ts - b.ts);
 }
-const closeTs = r => (Date.now() - r.ts > 12 * 3600000 ? r.ts + 8 * 3600000 : Date.now());
+const closeTs = r => (Date.now() - r.ts > 20 * 3600000 ? r.ts + 8 * 3600000 : Date.now());
 async function closeOne(r) {
   const d = await api('addRecord', { ...adminAuth(), name: r.name, type: '퇴근', ts: closeTs(r) });
   if (!d.ok) throw new Error(d.error || '실패');
@@ -841,9 +841,9 @@ function renderOpen() {
   const list = openMembers();
   if (!list.length) { box.appendChild(el('div', 'mute', '퇴근 미기록 인원이 없습니다.')); return; }
   list.forEach(r => {
-    const stale = Date.now() - r.ts > 12 * 3600000;
+    const stale = Date.now() - r.ts > 20 * 3600000;
     const line = el('div', 'row'); line.style.alignItems = 'center';
-    line.appendChild(el('div', '', r.name + ' · ' + kstStr(r.ts).slice(5, 16) + ' 출근' + (stale ? ' (12시간 초과)' : '')));
+    line.appendChild(el('div', '', r.name + ' · ' + kstStr(r.ts).slice(5, 16) + ' 출근' + (stale ? ' (20시간 초과)' : '')));
     const b = el('button', 'sub', stale ? '8시간 근무로 처리' : '지금 퇴근 처리'); b.style.cssText = 'padding:4px 10px;font-size:12px';
     b.onclick = async () => {
       if (!window.confirm(r.name + ' 님을 ' + (stale ? '출근 후 8시간 근무로' : '지금 시각으로') + ' 퇴근 처리할까요?')) return;

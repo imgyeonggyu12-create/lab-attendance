@@ -592,11 +592,8 @@ function renderInsights(ss, now) {
     if (!last.auto && last.out && kstDate(last.out) === d && minsOfDay(last.out) < 17 * 60 - 30) earlyBy[n] = (earlyBy[n] || 0) + 1;
   });
   const fmtCnt = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' ' + c + '일').join(', ');
-  if (Object.keys(lateBy).length) add('warn', '이번 달 10시 30분 이후 출근: ' + fmtCnt(lateBy) + '.');
   if (Object.keys(earlyBy).length) add('warn', '이번 달 16시 30분 이전 퇴근: ' + fmtCnt(earlyBy) + '.');
-  if (Object.keys(dayMap).length && !Object.keys(lateBy).length && !Object.keys(earlyBy).length) add('ok', '이번 달 모든 평일 기록이 10시 출근, 17시 퇴근 기준(30분 허용)을 지켰습니다.');
-  const lateToday = todayS.filter(s => minsOfDay(s.in) > 10 * 60 + 30).map(s => s.name);
-  if (dow <= 4 && lateToday.length) add('warn', '오늘 10시 30분 이후 출근: ' + [...new Set(lateToday)].join(', ') + '.');
+  if (Object.keys(dayMap).length && !Object.keys(earlyBy).length) add('ok', '이번 달 모든 평일 기록이 17시 퇴근 기준(30분 허용)을 지켰습니다.');
 
   // 장시간 근무
   const longDay = {};

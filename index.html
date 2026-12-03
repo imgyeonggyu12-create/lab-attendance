@@ -152,6 +152,11 @@
             <button id="btnOut" disabled>퇴근</button>
           </div>
           <div class="msg" id="punchMsg"></div>
+          <div id="prevBox" style="display:none;margin-top:8px">
+            <label style="font-size:13px">이전 퇴근 시각 (KST)</label>
+            <input id="prevTime" type="datetime-local" style="width:100%;margin:4px 0">
+            <div class="big"><button id="prevOk">입력하고 출근</button><button id="prevSkip">건너뛰고 출근</button></div>
+          </div>
           <div class="mine" id="mine"></div>
           <details id="acct">
             <summary>내 계정 (이름 · PIN)</summary>
@@ -426,17 +431,38 @@ function updatePunch() {
   if (!name || !store.get('lab_pin')) $('acct').open = true;
 }
 
-async function punch(type) {
+async function punch(type, prevOut) {
   if (!pos || busy) return;
   busy = true; updatePunch(); setMsg($('punchMsg'), '기록 중');
   try {
-    const d = await api('punch', { name: myName(), pin: store.get('lab_pin'), type, lat: pos.lat, lng: pos.lng, acc: pos.acc });
+    const d = await api('punch', { name: myName(), pin: store.get('lab_pin'), type, lat: pos.lat, lng: pos.lng, acc: pos.acc, prevOut });
     if (!d.ok) setMsg($('punchMsg'), d.error, 'err');
-    else { setMsg($('punchMsg'), type + ' 기록 완료 (' + kstTime(d.ts) + ')', 'ok'); await refresh(); }
+    else { $('prevBox').style.display = 'none'; setMsg($('punchMsg'), type + ' 기록 완료 (' + kstTime(d.ts) + ')', 'ok'); await refresh(); }
   } catch (e) { setMsg($('punchMsg'), '통신 오류', 'err'); }
   busy = false; updatePunch();
 }
-$('btnIn').onclick = () => punch('출근');
+function openRecord() {
+  const mine = S.records.filter(r => r.name === myName());
+  const l = mine[mine.length - 1];
+  return l && l.type === '출근' ? l : null;
+}
+const toLocalKst = ts => new Date(ts + KST).toISOString().slice(0, 16);
+$('btnIn').onclick = () => {
+  const l = openRecord();
+  if (!l) return punch('출근');
+  $('prevTime').value = toLocalKst(l.ts);
+  $('prevBox').style.display = 'block';
+  setMsg($('punchMsg'), '퇴근 기록이 없음. ' + kstDate(l.ts) + ' ' + kstTime(l.ts).slice(0, 5) + ' 출근 건의 퇴근 시각 입력', '');
+};
+$('prevOk').onclick = () => {
+  const l = openRecord(), v = $('prevTime').value;
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!l || !m) return setMsg($('punchMsg'), '시각을 입력', 'err');
+  const ts = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - KST;
+  if (ts <= l.ts || ts >= Date.now()) return setMsg($('punchMsg'), '이전 출근 이후, 현재 이전 시각만 가능', 'err');
+  punch('출근', ts);
+};
+$('prevSkip').onclick = () => { $('prevBox').style.display = 'none'; punch('출근'); };
 $('btnOut').onclick = () => punch('퇴근');
 
 /* ---------- 집계 로직 ---------- */

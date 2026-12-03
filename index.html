@@ -265,6 +265,7 @@
           <div><label>월간 목표 근무시간 (이 기기 화면 표시용)</label><input id="target" type="number" min="1" max="300" value="30"></div>
           <div class="fit"><button class="sub" id="saveTarget">저장</button></div>
         </div>
+        <div><label>미퇴근 인원 퇴근 처리</label><div id="openList"></div></div>
         <div class="row">
           <div><label>근무시간 조정 대상</label><select id="adjName"></select></div>
           <div><label>구분</label><select id="adjType"><option>출근</option><option>퇴근</option></select></div>
@@ -494,7 +495,7 @@ function render() {
   fill($('fMonth'), ms, true); fill($('sMonth'), ms, true); fill($('hMonth'), ms, true);
   fill($('fName'), [{ v: '', t: '전체' }, ...S.members.map(n => ({ v: n, t: n }))], true);
   fill($('delSel'), S.members.map(n => ({ v: n, t: n })), true);
-  fill($('adjName'), S.members.map(n => ({ v: n, t: n })), true); renderAdj();
+  fill($('adjName'), S.members.map(n => ({ v: n, t: n })), true); renderAdj(); renderOpen();
   $('target').value = target();
   $('labInfo').textContent = S.lab ? '등록 위치 ' + S.lab.lat.toFixed(5) + ', ' + S.lab.lng.toFixed(5) + ' / 반경 ' + S.lab.radius + 'm' : '등록된 연구실 위치 없음';
   updatePunch();
@@ -823,6 +824,46 @@ function renderAdj() {
   });
 }
 $('adjName').onchange = renderAdj;
+
+// 퇴근 미기록 인원 일괄/개별 퇴근 처리 (12시간 이내는 현재 시각, 초과분은 출근 후 8시간으로 처리)
+function openMembers() {
+  const last = {};
+  [...S.records].sort((a, b) => a.ts - b.ts).forEach(r => { last[r.name] = r; });
+  return Object.values(last).filter(r => r.type === '출근').sort((a, b) => a.ts - b.ts);
+}
+const closeTs = r => (Date.now() - r.ts > 12 * 3600000 ? r.ts + 8 * 3600000 : Date.now());
+async function closeOne(r) {
+  const d = await api('addRecord', { ...adminAuth(), name: r.name, type: '퇴근', ts: closeTs(r) });
+  if (!d.ok) throw new Error(d.error || '실패');
+}
+function renderOpen() {
+  const box = $('openList'); if (!box) return; box.innerHTML = '';
+  const list = openMembers();
+  if (!list.length) { box.appendChild(el('div', 'mute', '퇴근 미기록 인원이 없습니다.')); return; }
+  list.forEach(r => {
+    const stale = Date.now() - r.ts > 12 * 3600000;
+    const line = el('div', 'row'); line.style.alignItems = 'center';
+    line.appendChild(el('div', '', r.name + ' · ' + kstStr(r.ts).slice(5, 16) + ' 출근' + (stale ? ' (12시간 초과)' : '')));
+    const b = el('button', 'sub', stale ? '8시간 근무로 처리' : '지금 퇴근 처리'); b.style.cssText = 'padding:4px 10px;font-size:12px';
+    b.onclick = async () => {
+      if (!window.confirm(r.name + ' 님을 ' + (stale ? '출근 후 8시간 근무로' : '지금 시각으로') + ' 퇴근 처리할까요?')) return;
+      try { await closeOne(r); setMsg($('adminMsg'), r.name + ' 퇴근 처리 완료', 'ok'); refresh(); }
+      catch (e) { setMsg($('adminMsg'), e.message || '통신 오류', 'err'); }
+    };
+    line.appendChild(b); box.appendChild(line);
+  });
+  if (list.length > 1) {
+    const all = el('button', '', '전원 퇴근 처리 (' + list.length + '명)'); all.style.cssText = 'margin-top:8px';
+    all.onclick = async () => {
+      if (!window.confirm(list.map(r => r.name).join(', ') + ' ' + list.length + '명을 퇴근 처리할까요?')) return;
+      let ok = 0;
+      try { for (const r of list) { await closeOne(r); ok++; } setMsg($('adminMsg'), ok + '명 퇴근 처리 완료', 'ok'); }
+      catch (e) { setMsg($('adminMsg'), ok + '명 처리 후 중단: ' + (e.message || '통신 오류'), 'err'); }
+      refresh();
+    };
+    box.appendChild(all);
+  }
+}
 $('adjAdd').onclick = async () => {
   const n = $('adjName').value, v = $('adjTime').value; if (!n || !v) return setMsg($('adminMsg'), '구성원과 일시를 선택', 'err');
   const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return setMsg($('adminMsg'), '일시 형식 오류', 'err');

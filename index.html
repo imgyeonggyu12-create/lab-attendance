@@ -576,6 +576,23 @@ function renderInsights(ss, now) {
   const perVals = Object.values(per).map(minsOfDay);
   if (perVals.length >= 3) add('info', '이번 달 평균 출근 시각은 ' + fmtMin(perVals.reduce((a, b) => a + b, 0) / perVals.length) + '입니다.');
 
+  // 평일 10시 출근 / 17시 퇴근 기준 준수일 (30분 허용: 10:30 이전 출근, 16:30 이후 퇴근)
+  const dayMap = {};
+  mm.forEach(s => {
+    const wd = new Date(s.in + KST).getUTCDay();
+    if (wd < 1 || wd > 5) return;
+    const k = s.name + '|' + kstDate(s.in); (dayMap[k] = dayMap[k] || []).push(s);
+  });
+  const goodBy = {};
+  Object.entries(dayMap).forEach(([k, arr]) => {
+    const n = k.split('|')[0], d = k.split('|')[1];
+    arr.sort((a, b) => a.in - b.in);
+    const last = arr[arr.length - 1];
+    if (minsOfDay(arr[0].in) <= 10 * 60 + 30 && !last.auto && last.out && kstDate(last.out) === d && minsOfDay(last.out) >= 17 * 60 - 30) goodBy[n] = (goodBy[n] || 0) + 1;
+  });
+  const goodArr = Object.entries(goodBy).sort((a, b) => b[1] - a[1]);
+  if (goodArr.length) add('ok', '이번 달 10시 출근, 17시 퇴근을 지킨 날(30분 허용): ' + goodArr.map(([n, c]) => n + ' ' + c + '일').join(', ') + '.');
+
   // 장시간 근무
   const longDay = {};
   mm.forEach(s => { const k = s.name + '|' + kstDate(s.in); longDay[k] = (longDay[k] || 0) + dur(s, now); });

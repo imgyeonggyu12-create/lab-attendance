@@ -576,25 +576,6 @@ function renderInsights(ss, now) {
   const perVals = Object.values(per).map(minsOfDay);
   if (perVals.length >= 3) add('info', '이번 달 평균 출근 시각은 ' + fmtMin(perVals.reduce((a, b) => a + b, 0) / perVals.length) + '입니다.');
 
-  // 평일 10시 출근 / 17시 퇴근 준수 여부 (30분 허용, 이번 달, 평일 기준)
-  const dayMap = {};
-  mm.forEach(s => {
-    const wd = new Date(s.in + KST).getUTCDay();
-    if (wd < 1 || wd > 5) return;
-    const k = s.name + '|' + kstDate(s.in); (dayMap[k] = dayMap[k] || []).push(s);
-  });
-  const lateBy = {}, earlyBy = {};
-  Object.entries(dayMap).forEach(([k, arr]) => {
-    const n = k.split('|')[0], d = k.split('|')[1];
-    arr.sort((a, b) => a.in - b.in);
-    if (minsOfDay(arr[0].in) > 10 * 60 + 30) lateBy[n] = (lateBy[n] || 0) + 1;
-    const last = arr[arr.length - 1];
-    if (!last.auto && last.out && kstDate(last.out) === d && minsOfDay(last.out) < 17 * 60 - 30) earlyBy[n] = (earlyBy[n] || 0) + 1;
-  });
-  const fmtCnt = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' ' + c + '일').join(', ');
-  if (Object.keys(earlyBy).length) add('warn', '이번 달 16시 30분 이전 퇴근: ' + fmtCnt(earlyBy) + '.');
-  if (Object.keys(dayMap).length && !Object.keys(earlyBy).length) add('ok', '이번 달 모든 평일 기록이 17시 퇴근 기준(30분 허용)을 지켰습니다.');
-
   // 장시간 근무
   const longDay = {};
   mm.forEach(s => { const k = s.name + '|' + kstDate(s.in); longDay[k] = (longDay[k] || 0) + dur(s, now); });

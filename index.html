@@ -428,15 +428,15 @@ function updatePunch() {
   $('locChip').textContent = txt; $('locChip').className = 'chip ' + cls;
   const st = myLast(), ready = !!name && !!store.get('lab_pin') && inRange && !busy;
   $('btnIn').disabled = !(ready && st !== '출근');
-  $('btnOut').disabled = !(ready && st === '출근');
+  $('btnOut').disabled = !(!!name && !!store.get('lab_pin') && !busy && st === '출근'); // 퇴근은 실험실 밖에서도 가능
   if (!name || !store.get('lab_pin')) $('acct').open = true;
 }
 
 async function punch(type, prevOut) {
-  if (!pos || busy) return;
+  if (busy || (type === '출근' && !pos)) return;
   busy = true; updatePunch(); setMsg($('punchMsg'), '기록 중');
   try {
-    const d = await api('punch', { name: myName(), pin: store.get('lab_pin'), type, lat: pos.lat, lng: pos.lng, acc: pos.acc, prevOut });
+    const d = await api('punch', { name: myName(), pin: store.get('lab_pin'), type, lat: pos ? pos.lat : undefined, lng: pos ? pos.lng : undefined, acc: pos ? pos.acc : undefined, prevOut });
     if (!d.ok) setMsg($('punchMsg'), d.error, 'err');
     else { $('prevBox').style.display = 'none'; setMsg($('punchMsg'), type + ' 기록 완료 (' + kstTime(d.ts) + ')', 'ok'); await refresh(); }
   } catch (e) { setMsg($('punchMsg'), '통신 오류', 'err'); }

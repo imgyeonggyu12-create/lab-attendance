@@ -406,7 +406,7 @@ function startWatch() {
 
 function myName() { return store.get('lab_name'); }
 function myLast() {
-  const mine = S.records.filter(r => r.name === myName());
+  const mine = S.records.filter(r => r.name === myName()).sort((a, b) => a.ts - b.ts);
   if (!mine.length) return '';
   const l = mine[mine.length - 1];
   return (l.type === '출근' && Date.now() - l.ts > 20 * 3600000) ? '퇴근' : l.type;
@@ -443,7 +443,7 @@ async function punch(type, prevOut) {
   busy = false; updatePunch();
 }
 function openRecord() {
-  const mine = S.records.filter(r => r.name === myName());
+  const mine = S.records.filter(r => r.name === myName()).sort((a, b) => a.ts - b.ts);
   const l = mine[mine.length - 1];
   return l && l.type === '출근' ? l : null;
 }
@@ -659,12 +659,14 @@ function renderTrend(ss, now) {
 }
 
 function renderToday(ss, now) {
-  const today = kstDate(now);
+  const today = kstDate(now), t0 = Date.parse(today + 'T00:00:00+09:00');
   const rows = S.members.map(n => {
-    const mine = ss.filter(s => s.name === n && kstDate(s.in) === today);
+    // 자정을 넘긴 근무도 오늘 현황에 포함 (전날 출근 후 오늘 퇴근했거나 아직 근무중인 경우)
+    const mine = ss.filter(s => s.name === n && (kstDate(s.in) === today || (s.out == null ? true : s.out > t0)));
     const open = ss.find(s => s.name === n && s.out == null);
-    const ms = mine.reduce((a, s) => a + dur(s, now), 0);
-    const first = mine.length ? kstTime(Math.min(...mine.map(s => s.in))).slice(0, 5) : '-';
+    const ms = mine.reduce((a, s) => a + Math.max(0, (s.out || now) - Math.max(s.in, t0)), 0);
+    const todayIn = mine.filter(s => kstDate(s.in) === today);
+    const first = todayIn.length ? kstTime(Math.min(...todayIn.map(s => s.in))).slice(0, 5) : (mine.length ? '전일' : '-');
     return { n, open: !!open, first, ms, any: mine.length > 0 };
   }).sort((a, b) => (b.open - a.open) || (b.any - a.any));
   const tb = $('todayBody'); tb.innerHTML = '';

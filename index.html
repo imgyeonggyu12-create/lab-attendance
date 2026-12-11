@@ -487,11 +487,11 @@ $('btnOut').onclick = () => punch('퇴근');
 /* ---------- 집계 로직 ---------- */
 function sessions() {
   const by = {}, out = [], now = Date.now(), H = 3600000;
-  // 퇴근 누락 자동 마감: 20시간 초과 시 출근 후 8시간 근무로 처리
+  // 퇴근 누락 자동 마감: 20시간 초과 시 출근 후 8시간 근무로 처리 (서버가 '자동 마감' 퇴근 기록을 시트에 추가함)
   const auto = (n, t) => out.push({ name: n, in: t, out: t + 8 * H, auto: true });
   [...S.records].sort((a, b) => a.ts - b.ts).forEach(r => {
     if (r.type === '출근') { if (by[r.name] != null) auto(r.name, by[r.name]); by[r.name] = r.ts; }
-    else if (r.type === '퇴근' && by[r.name] != null) { out.push({ name: r.name, in: by[r.name], out: r.ts }); delete by[r.name]; }
+    else if (r.type === '퇴근' && by[r.name] != null) { out.push({ name: r.name, in: by[r.name], out: r.ts, auto: r.memo === '자동 마감' }); delete by[r.name]; }
   });
   Object.keys(by).forEach(n => { if (now - by[n] > 20 * H) auto(n, by[n]); else out.push({ name: n, in: by[n], out: null }); });
   return out;
